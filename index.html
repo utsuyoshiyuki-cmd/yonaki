@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1026" />
+  <meta name="description" content="集中のためのバイノーラルビートと、赤ちゃんの夜泣き対策サウンドをリアルタイム生成するアプリ" />
+  <title>Yonaki — 集中と寝かしつけのサウンド</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Yonaki" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-mode="focus">
+  <div class="stars" aria-hidden="true"></div>
+
+  <header class="app-header">
+    <h1 class="logo"><span class="logo-moon">🌙</span> Yonaki</h1>
+    <p class="tagline">集中と寝かしつけのための、生成サウンド</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="モード切替">
+    <button id="tab-focus" class="tab active" role="tab" aria-selected="true" aria-controls="panel-focus">
+      🎯 集中モード
+    </button>
+    <button id="tab-baby" class="tab" role="tab" aria-selected="false" aria-controls="panel-baby">
+      👶 寝かしつけ
+    </button>
+  </nav>
+
+  <main class="content">
+    <section id="panel-focus" role="tabpanel" aria-labelledby="tab-focus">
+      <p class="panel-lead">左右の耳にわずかな周波数差を送り、脳波を導きます。<strong>イヤホン推奨</strong>。</p>
+      <div id="focus-grid" class="grid"></div>
+    </section>
+
+    <section id="panel-baby" role="tabpanel" aria-labelledby="tab-baby" hidden>
+      <p class="panel-lead">胎内に似た「シャー」という音は、泣いている赤ちゃんを落ち着かせやすいと言われます。</p>
+      <div id="baby-grid" class="grid"></div>
+    </section>
+  </main>
+
+  <section class="controls" aria-label="再生コントロール">
+    <div class="control-row">
+      <label class="ctl-label" for="volume">🔊 音量</label>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6" />
+    </div>
+    <div class="control-row timer-row">
+      <span class="ctl-label">⏱ タイマー</span>
+      <div class="timer-btns">
+        <button class="timer-btn active" data-min="0">なし</button>
+        <button class="timer-btn" data-min="15">15分</button>
+        <button class="timer-btn" data-min="30">30分</button>
+        <button class="timer-btn" data-min="60">60分</button>
+      </div>
+      <span id="timer-remain" class="timer-remain"></span>
+    </div>
+  </section>
+
+  <div id="now-playing" class="now-playing" role="status" aria-live="polite">
+    <span class="np-emoji" aria-hidden="true">⏸</span>
+    <span class="np-name">停止中</span>
+    <button id="stop-btn" class="stop-btn" aria-label="停止">停止</button>
+  </div>
+
+  <footer class="app-footer">
+    <p>すべての音はお使いの端末でリアルタイム生成されています（音声ファイルなし）。</p>
+    <p class="disclaimer">※ 医療機器ではありません。使用は自己責任でお願いします。てんかんの既往がある方は使用前に医師にご相談ください。</p>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
