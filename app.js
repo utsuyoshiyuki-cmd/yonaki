@@ -93,6 +93,33 @@ class AudioEngine {
     return src;
   }
 
+  /** フェーズ切替の合図チャイム（再生中の音とは独立して鳴らす） */
+  chime(kind = 'work', volume = 0.5) {
+    this._ensureCtx();
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    // work開始=上昇、休憩開始=下降の3音アルペジオ
+    const notesUp = [523.25, 659.25, 783.99];   // C5 E5 G5
+    const notesDown = [783.99, 659.25, 523.25]; // G5 E5 C5
+    const notes = kind === 'break' ? notesDown : notesUp;
+    const g = ctx.createGain();
+    g.gain.value = Math.max(0.0001, volume) * 0.6;
+    g.connect(ctx.destination);
+    notes.forEach((f, i) => {
+      const t = now + i * 0.16;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.exponentialRampToValueAtTime(1, t + 0.02);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      osc.connect(ng).connect(g);
+      osc.start(t);
+      osc.stop(t + 0.55);
+    });
+  }
+
   /* --- 集中: バイノーラルビート ---------------------------- */
   /**
    * @param {number} carrier ベース周波数(Hz)
@@ -480,12 +507,11 @@ function updateNowPlaying(item) {
 
 function switchMode(mode) {
   state.mode = mode;
-  $('#tab-focus').classList.toggle('active', mode === 'focus');
-  $('#tab-baby').classList.toggle('active', mode === 'baby');
-  $('#tab-focus').setAttribute('aria-selected', mode === 'focus');
-  $('#tab-baby').setAttribute('aria-selected', mode === 'baby');
-  $('#panel-focus').hidden = mode !== 'focus';
-  $('#panel-baby').hidden = mode !== 'baby';
+  for (const m of ['focus', 'baby', 'pomo']) {
+    $(`#tab-${m}`).classList.toggle('active', mode === m);
+    $(`#tab-${m}`).setAttribute('aria-selected', String(mode === m));
+    $(`#panel-${m}`).hidden = mode !== m;
+  }
   document.body.dataset.mode = mode;
 }
 
@@ -529,6 +555,250 @@ function clearTimer() {
     b.classList.toggle('active', parseInt(b.dataset.min, 10) === 0));
 }
 
+/* ============================================================
+ * ポモドーロ・タイマー
+ * ============================================================ */
+const PHASE_LABEL = { work: '集中', short: '小休憩', long: '長休憩' };
+const RING_LEN = 1000; // SVG pathLength
+
+const pomo = {
+  settings: {
+    work: 25, short: 5, long: 15, cycles: 4,
+    autoSound: true, autoStart: true, sound: 'focus',
+  },
+  running: false,
+  phase: 'work',
+  remainingMs: 25 * 60000,
+  endAt: null,
+  interval: null,
+  doneInCycle: 0,   // 現サイクル内で完了した集中回数
+  doneTotal: 0,     // 今日の合計ポモドーロ数
+};
+
+function pomoPhaseMs(phase) {
+  return pomo.settings[phase] * 60000;
+}
+
+function pomoLoadSettings() {
+  try {
+    const raw = localStorage.getItem('yonaki-pomo');
+    if (raw) Object.assign(pomo.settings, JSON.parse(raw));
+  } catch (e) { /* noop */ }
+  // 今日の完了数（日付が変わればリセット）
+  try {
+    const raw = localStorage.getItem('yonaki-pomo-count');
+    if (raw) {
+      const { date, count } = JSON.parse(raw);
+      if (date === new Date().toDateString()) pomo.doneTotal = count || 0;
+    }
+  } catch (e) { /* noop */ }
+}
+
+function pomoSaveSettings() {
+  try { localStorage.setItem('yonaki-pomo', JSON.stringify(pomo.settings)); } catch (e) {}
+}
+
+function pomoSaveCount() {
+  try {
+    localStorage.setItem('yonaki-pomo-count',
+      JSON.stringify({ date: new Date().toDateString(), count: pomo.doneTotal }));
+  } catch (e) {}
+}
+
+function pomoFillSoundSelect() {
+  const sel = $('#set-sound');
+  sel.innerHTML = '';
+  for (const p of FOCUS_PRESETS) {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = `${p.emoji} ${p.name}（${p.band}）`;
+    sel.appendChild(o);
+  }
+  sel.value = pomo.settings.sound;
+}
+
+function pomoSyncInputs() {
+  $('#set-work').value = pomo.settings.work;
+  $('#set-short').value = pomo.settings.short;
+  $('#set-long').value = pomo.settings.long;
+  $('#set-cycles').value = pomo.settings.cycles;
+  $('#set-autosound').checked = pomo.settings.autoSound;
+  $('#set-autostart').checked = pomo.settings.autoStart;
+  $('#set-sound').value = pomo.settings.sound;
+}
+
+function pomoStartPhaseAudio() {
+  if (pomo.phase === 'work' && pomo.settings.autoSound) {
+    const preset = FOCUS_PRESETS.find((p) => p.id === pomo.settings.sound) || FOCUS_PRESETS[0];
+    engine.playBinaural(preset.carrier, preset.beat);
+    engine.setVolume(parseFloat($('#volume').value));
+    clearActiveCards();
+    updateNowPlaying({ emoji: '🍅', name: `${preset.name}（作業中）` });
+  } else {
+    engine.stopAll();
+    updateNowPlaying(null);
+  }
+}
+
+function pomoStart() {
+  if (pomo.running) return;
+  pomo.running = true;
+  pomo.endAt = Date.now() + pomo.remainingMs;
+  pomo.interval = setInterval(pomoTick, 250);
+  pomoStartPhaseAudio();
+  pomoRender();
+}
+
+function pomoPause() {
+  if (!pomo.running) return;
+  pomo.running = false;
+  pomo.remainingMs = Math.max(0, pomo.endAt - Date.now());
+  clearInterval(pomo.interval);
+  pomo.interval = null;
+  engine.stopAll();
+  updateNowPlaying(null);
+  pomoRender();
+}
+
+function pomoToggle() {
+  pomo.running ? pomoPause() : pomoStart();
+}
+
+function pomoReset() {
+  pomo.running = false;
+  clearInterval(pomo.interval);
+  pomo.interval = null;
+  pomo.phase = 'work';
+  pomo.doneInCycle = 0;
+  pomo.remainingMs = pomoPhaseMs('work');
+  pomo.endAt = null;
+  engine.stopAll();
+  updateNowPlaying(null);
+  pomoRender();
+}
+
+/** 現フェーズを終了して次へ。手動スキップ時は completed=false */
+function pomoAdvance(completed) {
+  const wasWork = pomo.phase === 'work';
+  if (wasWork && completed) {
+    pomo.doneInCycle += 1;
+    pomo.doneTotal += 1;
+    pomoSaveCount();
+  }
+
+  if (wasWork) {
+    const longNow = pomo.doneInCycle >= pomo.settings.cycles;
+    pomo.phase = longNow ? 'long' : 'short';
+    if (longNow) pomo.doneInCycle = 0;
+  } else {
+    pomo.phase = 'work';
+  }
+
+  pomo.remainingMs = pomoPhaseMs(pomo.phase);
+  pomo.endAt = pomo.running ? Date.now() + pomo.remainingMs : null;
+
+  if (completed) engine.chime(pomo.phase === 'work' ? 'work' : 'break', parseFloat($('#volume').value));
+
+  // 自動継続 or 停止
+  if (pomo.running && pomo.settings.autoStart) {
+    pomoStartPhaseAudio();
+  } else if (pomo.running) {
+    pomoPause();
+    pomo.endAt = null;
+  }
+  pomoRender();
+}
+
+function pomoTick() {
+  if (!pomo.running) return;
+  const left = pomo.endAt - Date.now();
+  if (left <= 0) {
+    pomoAdvance(true);
+    return;
+  }
+  pomo.remainingMs = left;
+  pomoRender();
+}
+
+function pomoRender() {
+  const total = pomoPhaseMs(pomo.phase);
+  const left = pomo.running ? Math.max(0, pomo.endAt - Date.now()) : pomo.remainingMs;
+  const m = Math.floor(left / 60000);
+  const s = Math.floor((left % 60000) / 1000);
+  $('#pomo-time').textContent = `${m}:${String(s).padStart(2, '0')}`;
+  $('#pomo-phase').textContent = PHASE_LABEL[pomo.phase];
+
+  // リング（残り割合）
+  const frac = total > 0 ? left / total : 0;
+  const fg = document.querySelector('.ring-fg');
+  if (fg) {
+    fg.style.strokeDasharray = String(RING_LEN);
+    fg.style.strokeDashoffset = String(RING_LEN * (1 - frac));
+  }
+
+  // セッションドット
+  const dots = $('#pomo-dots');
+  if (dots) {
+    let html = '';
+    for (let i = 0; i < pomo.settings.cycles; i++) {
+      html += `<i class="${i < pomo.doneInCycle ? 'on' : ''}"></i>`;
+    }
+    dots.innerHTML = html;
+  }
+
+  $('#pomo-toggle').textContent = pomo.running ? '⏸ 一時停止' : '▶ スタート';
+  $('#pomo-count').textContent = `今日の完了: ${pomo.doneTotal} ポモドーロ`;
+  document.body.dataset.pomoPhase = pomo.phase;
+}
+
+function pomoBindSettings() {
+  const num = (id, key, min, max) => {
+    $(id).addEventListener('change', (e) => {
+      let v = parseInt(e.target.value, 10);
+      if (isNaN(v)) v = pomo.settings[key];
+      v = Math.min(max, Math.max(min, v));
+      e.target.value = v;
+      pomo.settings[key] = v;
+      pomoSaveSettings();
+      if (!pomo.running) { pomo.remainingMs = pomoPhaseMs(pomo.phase); }
+      pomoRender();
+    });
+  };
+  num('#set-work', 'work', 1, 90);
+  num('#set-short', 'short', 1, 30);
+  num('#set-long', 'long', 1, 60);
+  num('#set-cycles', 'cycles', 2, 8);
+
+  $('#set-autosound').addEventListener('change', (e) => {
+    pomo.settings.autoSound = e.target.checked;
+    pomoSaveSettings();
+    if (pomo.running) pomoStartPhaseAudio();
+  });
+  $('#set-autostart').addEventListener('change', (e) => {
+    pomo.settings.autoStart = e.target.checked;
+    pomoSaveSettings();
+  });
+  $('#set-sound').addEventListener('change', (e) => {
+    pomo.settings.sound = e.target.value;
+    pomoSaveSettings();
+    if (pomo.running && pomo.phase === 'work') pomoStartPhaseAudio();
+  });
+}
+
+function pomoInit() {
+  pomoLoadSettings();
+  pomoFillSoundSelect();
+  pomoSyncInputs();
+  pomoBindSettings();
+  pomo.remainingMs = pomoPhaseMs('work');
+
+  $('#pomo-toggle').addEventListener('click', pomoToggle);
+  $('#pomo-skip').addEventListener('click', () => pomoAdvance(false));
+  $('#pomo-reset').addEventListener('click', pomoReset);
+
+  pomoRender();
+}
+
 /* --- 初期化 ---------------------------------------------- */
 function init() {
   renderCards();
@@ -536,6 +806,9 @@ function init() {
 
   $('#tab-focus').addEventListener('click', () => switchMode('focus'));
   $('#tab-baby').addEventListener('click', () => switchMode('baby'));
+  $('#tab-pomo').addEventListener('click', () => switchMode('pomo'));
+
+  pomoInit();
 
   $('#volume').addEventListener('input', (e) => {
     engine.setVolume(parseFloat(e.target.value));

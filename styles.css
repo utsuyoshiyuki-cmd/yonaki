@@ -76,18 +76,19 @@ body[data-mode="baby"] {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: 14px;
-  padding: 6px;
+  padding: 5px;
   margin: 18px auto 20px;
-  max-width: 420px;
+  max-width: 480px;
 }
 .tab {
   flex: 1;
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.83rem;
   font-weight: 600;
-  padding: 12px 8px;
+  padding: 11px 6px;
+  white-space: nowrap;
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.25s ease;
@@ -194,6 +195,154 @@ body[data-mode="baby"] .card-eq i { background: var(--baby); }
   0%, 100% { height: 4px; }
   50% { height: 14px; }
 }
+
+/* pomo テーマ背景 */
+body[data-mode="pomo"] {
+  background:
+    radial-gradient(120% 80% at 50% -10%, #3a2438 0%, #140d1e 55%) fixed;
+}
+body[data-mode="pomo"] .tab.active {
+  background: linear-gradient(135deg, #ff6b57, #ffa24b);
+  box-shadow: 0 6px 18px rgba(255, 107, 87, 0.35);
+}
+
+/* ポモドーロ */
+.pomo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.pomo-ring-wrap {
+  position: relative;
+  width: min(74vw, 280px);
+  aspect-ratio: 1;
+}
+.pomo-ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.pomo-ring .ring-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 12;
+}
+.pomo-ring .ring-fg {
+  fill: none;
+  stroke: url(#pomoGrad);
+  stroke: #ff8a5c;
+  stroke-width: 12;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s linear, stroke 0.4s ease;
+}
+body[data-pomo-phase="short"] .pomo-ring .ring-fg,
+body[data-pomo-phase="long"] .pomo-ring .ring-fg {
+  stroke: #57c9a8;
+}
+.pomo-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.pomo-phase {
+  font-size: 0.95rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+body[data-pomo-phase="work"] .pomo-phase { color: #ffb199; }
+body[data-pomo-phase="short"] .pomo-phase,
+body[data-pomo-phase="long"] .pomo-phase { color: #8be0c8; }
+.pomo-time {
+  font-size: 3.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.pomo-dots { display: flex; gap: 6px; margin-top: 2px; }
+.pomo-dots i {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  transition: background 0.3s ease;
+}
+.pomo-dots i.on { background: #ff8a5c; }
+
+.pomo-controls { display: flex; gap: 10px; }
+.pomo-btn {
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, background 0.2s ease;
+}
+.pomo-btn:active { transform: scale(0.95); }
+.pomo-btn.primary {
+  background: linear-gradient(135deg, #ff6b57, #ffa24b);
+  border-color: transparent;
+  color: #fff;
+  min-width: 140px;
+  box-shadow: 0 8px 20px rgba(255, 107, 87, 0.3);
+}
+.pomo-count { color: var(--muted); font-size: 0.82rem; margin: -4px 0 0; }
+
+.pomo-settings {
+  width: 100%;
+  max-width: 360px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 4px 14px;
+}
+.pomo-settings summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  list-style: none;
+}
+.pomo-settings summary::-webkit-details-marker { display: none; }
+.pomo-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 8px 0 14px;
+}
+.pomo-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.pomo-fields input[type="number"],
+.pomo-fields select {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 9px 10px;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+.pomo-fields .pomo-check {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.pomo-fields .pomo-check input { width: 18px; height: 18px; accent-color: #ff8a5c; }
 
 /* コントロール */
 .controls {

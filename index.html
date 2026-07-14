@@ -29,6 +29,9 @@
     <button id="tab-baby" class="tab" role="tab" aria-selected="false" aria-controls="panel-baby">
       👶 寝かしつけ
     </button>
+    <button id="tab-pomo" class="tab" role="tab" aria-selected="false" aria-controls="panel-pomo">
+      🍅 ポモドーロ
+    </button>
   </nav>
 
   <main class="content">
@@ -40,6 +43,61 @@
     <section id="panel-baby" role="tabpanel" aria-labelledby="tab-baby" hidden>
       <p class="panel-lead">胎内に似た「シャー」という音は、泣いている赤ちゃんを落ち着かせやすいと言われます。</p>
       <div id="baby-grid" class="grid"></div>
+    </section>
+
+    <section id="panel-pomo" role="tabpanel" aria-labelledby="tab-pomo" hidden>
+      <p class="panel-lead">25分集中 → 5分休憩を繰り返す時間術。<strong>作業中は集中サウンドを自動再生</strong>し、休憩で自動停止します。</p>
+
+      <div class="pomo">
+        <div class="pomo-ring-wrap">
+          <svg class="pomo-ring" viewBox="0 0 240 240" aria-hidden="true">
+            <circle class="ring-bg" cx="120" cy="120" r="108" />
+            <circle class="ring-fg" cx="120" cy="120" r="108" pathLength="1000" />
+          </svg>
+          <div class="pomo-center">
+            <span id="pomo-phase" class="pomo-phase">集中</span>
+            <span id="pomo-time" class="pomo-time" role="timer" aria-live="off">25:00</span>
+            <span id="pomo-dots" class="pomo-dots" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="pomo-controls">
+          <button id="pomo-toggle" class="pomo-btn primary">▶ スタート</button>
+          <button id="pomo-skip" class="pomo-btn">⏭ スキップ</button>
+          <button id="pomo-reset" class="pomo-btn">↺ リセット</button>
+        </div>
+
+        <p id="pomo-count" class="pomo-count">今日の完了: 0 ポモドーロ</p>
+
+        <details class="pomo-settings">
+          <summary>⚙️ 設定</summary>
+          <div class="pomo-fields">
+            <label>集中（分）
+              <input id="set-work" type="number" min="1" max="90" value="25" inputmode="numeric" />
+            </label>
+            <label>小休憩（分）
+              <input id="set-short" type="number" min="1" max="30" value="5" inputmode="numeric" />
+            </label>
+            <label>長休憩（分）
+              <input id="set-long" type="number" min="1" max="60" value="15" inputmode="numeric" />
+            </label>
+            <label>長休憩までの回数
+              <input id="set-cycles" type="number" min="2" max="8" value="4" inputmode="numeric" />
+            </label>
+            <label>作業中のサウンド
+              <select id="set-sound"></select>
+            </label>
+            <label class="pomo-check">
+              <input id="set-autosound" type="checkbox" checked />
+              作業中にサウンドを自動再生
+            </label>
+            <label class="pomo-check">
+              <input id="set-autostart" type="checkbox" checked />
+              休憩・作業を自動で開始
+            </label>
+          </div>
+        </details>
+      </div>
     </section>
   </main>
 
